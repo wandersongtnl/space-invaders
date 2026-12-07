@@ -1,1 +1,1717 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Space Invaders - Edição 10 Fases</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
 
+    body {
+      background: radial-gradient(circle at center, #0d1126 0%, #04050d 100%);
+      color: #e6f1ff;
+      font-family: 'Courier New', Courier, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      overflow-x: hidden;
+    }
+
+    .arcade-cabinet {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 840px;
+      width: 100%;
+    }
+
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      background: rgba(12, 18, 38, 0.85);
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .top-bar .title {
+      color: #00f0ff;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.6);
+    }
+
+    .controls-top {
+      display: flex;
+      gap: 8px;
+    }
+
+    button.btn-small {
+      background: #10203a;
+      color: #9be7ff;
+      border: 1px solid #2b5876;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      transition: all 0.15s;
+    }
+
+    button.btn-small:hover {
+      background: #1a355e;
+      border-color: #00f0ff;
+      color: #fff;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 800px;
+      aspect-ratio: 4 / 3;
+      border: 2px solid #00f0ff;
+      border-radius: 8px;
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 0, 0, 0.9);
+      background: #020308;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    /* Controles Touch para Mobile/Tablet */
+    .touch-controls {
+      display: none;
+      width: 100%;
+      max-width: 800px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 4px;
+      gap: 10px;
+    }
+
+    .touch-move {
+      display: flex;
+      gap: 12px;
+    }
+
+    .touch-btn {
+      background: rgba(0, 240, 255, 0.12);
+      border: 2px solid #00f0ff;
+      color: #00f0ff;
+      font-size: 22px;
+      font-weight: bold;
+      border-radius: 12px;
+      width: 68px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .touch-btn:active {
+      background: rgba(0, 240, 255, 0.35);
+    }
+
+    .touch-fire {
+      width: 110px;
+      background: rgba(255, 50, 100, 0.18);
+      border-color: #ff3264;
+      color: #ff6b8b;
+      font-size: 16px;
+    }
+
+    .touch-fire:active {
+      background: rgba(255, 50, 100, 0.45);
+    }
+
+    .legend {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #8ba3c7;
+      padding: 6px 10px;
+      background: rgba(12, 18, 38, 0.6);
+      border-radius: 6px;
+      border: 1px solid #152642;
+    }
+
+    .legend span strong {
+      color: #00f0ff;
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 700px) {
+      .touch-controls {
+        display: flex;
+      }
+      .legend {
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="arcade-cabinet">
+  <div class="top-bar">
+    <div class="title">SPACE INVADERS // 10 FASES</div>
+    <div class="controls-top">
+      <button class="btn-small" id="btnPause">Pausar (P)</button>
+      <button class="btn-small" id="btnMute">Som: ON (M)</button>
+    </div>
+  </div>
+
+  <div class="canvas-wrapper">
+    <canvas id="gameCanvas" width="800" height="600"></canvas>
+  </div>
+
+  <div class="touch-controls">
+    <div class="touch-move">
+      <button class="touch-btn" id="touchLeft">◀</button>
+      <button class="touch-btn" id="touchRight">▶</button>
+    </div>
+    <button class="touch-btn touch-fire" id="touchFire">ATIRAR</button>
+  </div>
+
+  <div class="legend">
+    <span><strong>Mover:</strong> ← → ou A / D</span>
+    <span><strong>Atirar:</strong> Espaço / W / ↑</span>
+    <span><strong>Power-ups:</strong> [T] Triplo | [R] Rápido | [S] Escudo | [+] Vida</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width;
+  const H = canvas.height;
+
+  // =========================================================================
+  // SISTEMA DE ÁUDIO RETRÔ (Web Audio API - Zero dependências externas)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.muted = false;
+      this.stepNotes = [98, 87.31, 82.41, 73.42]; // Clássico baixo descendente
+    }
+
+    init() {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+    }
+
+    toggleMute() {
+      this.muted = !this.muted;
+      return this.muted;
+    }
+
+    playTone(freq, duration, type = 'square', volume = 0.08, slideTo = null) {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+      }
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    playNoise(duration, volume = 0.12) {
+      if (this.muted || !this.ctx) return;
+      const bufferSize = this.ctx.sampleRate * duration;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 900;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+    }
+
+    shoot() { this.playTone(880, 0.1, 'square', 0.06, 220); }
+    enemyShoot() { this.playTone(320, 0.12, 'sawtooth', 0.04, 140); }
+    alienDie() { this.playTone(420, 0.12, 'square', 0.07, 90); this.playNoise(0.1, 0.06); }
+    bossHit() { this.playTone(180, 0.08, 'sawtooth', 0.08, 70); }
+    playerHit() { this.playNoise(0.45, 0.2); this.playTone(160, 0.4, 'sawtooth', 0.12, 40); }
+    step(idx) { this.playTone(this.stepNotes[idx % 4], 0.07, 'triangle', 0.09); }
+    ufo() { this.playTone(620, 0.18, 'sine', 0.05, 760); }
+    powerUp() {
+      this.playTone(523, 0.08, 'square', 0.07);
+      setTimeout(() => this.playTone(659, 0.08, 'square', 0.07), 70);
+      setTimeout(() => this.playTone(784, 0.14, 'square', 0.07), 140);
+    }
+    levelClear() {
+      [440, 554, 659, 880].forEach((n, i) => {
+        setTimeout(() => this.playTone(n, 0.14, 'square', 0.08), i * 110);
+      });
+    }
+    bossExplode() {
+      this.playNoise(0.9, 0.25);
+      [220, 180, 140, 90].forEach((n, i) => {
+        setTimeout(() => this.playTone(n, 0.22, 'sawtooth', 0.12, 35), i * 150);
+      });
+    }
+  }
+
+  const sfx = new SoundEngine();
+
+  // =========================================================================
+  // SPRITES PIXEL ART (Matrizes binárias desenhadas no Canvas)
+  // =========================================================================
+  const SPRITES = {
+    player: [
+      '00000100000',
+      '00001110000',
+      '00001110000',
+      '01111111110',
+      '11111111111',
+      '11111111111',
+      '11111111111',
+      '11101110111'
+    ],
+    squid: [
+      [
+        '00011000',
+        '00111100',
+        '01111110',
+        '11011011',
+        '11111111',
+        '00100100',
+        '01011010',
+        '10100101'
+      ],
+      [
+        '00011000',
+        '00111100',
+        '01111110',
+        '11011011',
+        '11111111',
+        '01011010',
+        '10000001',
+        '01000010'
+      ]
+    ],
+    crab: [
+      [
+        '00100000100',
+        '00010001000',
+        '00111111100',
+        '01101110110',
+        '11111111111',
+        '10111111101',
+        '10100000101',
+        '00011011000'
+      ],
+      [
+        '00100000100',
+        '10010001001',
+        '10111111101',
+        '11101110111',
+        '11111111111',
+        '01111111110',
+        '00100000100',
+        '01000000010'
+      ]
+    ],
+    octopus: [
+      [
+        '000011110000',
+        '011111111110',
+        '111111111111',
+        '111001100111',
+        '111111111111',
+        '000110011000',
+        '001101101100',
+        '110000000011'
+      ],
+      [
+        '000011110000',
+        '011111111110',
+        '111111111111',
+        '111001100111',
+        '111111111111',
+        '001110011100',
+        '011001100110',
+        '001100001100'
+      ]
+    ],
+    ufo: [
+      '0000011111100000',
+      '0001111111111000',
+      '0011111111111100',
+      '0110110110110110',
+      '1111111111111111',
+      '0011100110011100',
+      '0001000000001000'
+    ],
+    boss1: [
+      '00000011111111000000',
+      '00001111111111110000',
+      '00111111111111111100',
+      '01110011111111001110',
+      '11110011111111001111',
+      '11111111111111111111',
+      '11111110011001111111',
+      '01111111111111111110',
+      '00110110000001101100',
+      '01100011000011000110',
+      '11000000000000000011'
+    ],
+    boss2: [
+      '0000110000000000110000',
+      '0001111001111001111000',
+      '0011111111111111111100',
+      '0111111111111111111110',
+      '1111000111111110001111',
+      '1111010111111110101111',
+      '1111111110110111111111',
+      '1111111111111111111111',
+      '0111011111111111101110',
+      '0011001101111011001100',
+      '0110001000110001000110',
+      '1100000001001000000011'
+    ]
+  };
+
+  function drawSprite(matrix, x, y, pixelSize, color) {
+    ctx.fillStyle = color;
+    for (let r = 0; r < matrix.length; r++) {
+      const row = matrix[r];
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === '1') {
+          ctx.fillRect(Math.floor(x + c * pixelSize), Math.floor(y + r * pixelSize), pixelSize, pixelSize);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // CONFIGURAÇÃO DAS 10 FASES
+  // =========================================================================
+  // Tipos de linha: 'squid' (30pts), 'crab' (20pts), 'octopus' (10pts)
+  // armoredRows: índices das linhas (de cima para baixo) com vida extra
+  const LEVELS = [
+    {
+      num: 1,
+      name: 'Invasão Inicial',
+      subtitle: 'Defenda a órbita terrestre!',
+      type: 'swarm',
+      rows: 4, cols: 8,
+      baseInterval: 0.72,
+      dropY: 16,
+      fireRate: 0.9,
+      bulletSpeed: 210,
+      aimedChance: 0.05,
+      hpMap: [1, 1, 1, 1],
+      rowTypes: ['squid', 'crab', 'crab', 'octopus']
+    },
+    {
+      num: 2,
+      name: 'Frota Batedora',
+      subtitle: 'Eles estão se aproximando mais rápido!',
+      type: 'swarm',
+      rows: 4, cols: 9,
+      baseInterval: 0.62,
+      dropY: 18,
+      fireRate: 1.2,
+      bulletSpeed: 235,
+      aimedChance: 0.12,
+      hpMap: [1, 1, 1, 1],
+      rowTypes: ['squid', 'squid', 'crab', 'octopus']
+    },
+    {
+      num: 3,
+      name: 'Couraça Estelar',
+      subtitle: 'Atenção: A linha de cima possui blindagem (2 HP)!',
+      type: 'swarm',
+      rows: 5, cols: 9,
+      baseInterval: 0.60,
+      dropY: 18,
+      fireRate: 1.4,
+      bulletSpeed: 245,
+      aimedChance: 0.18,
+      hpMap: [2, 1, 1, 1, 1],
+      rowTypes: ['squid', 'crab', 'crab', 'octopus', 'octopus']
+    },
+    {
+      num: 4,
+      name: 'Chuva de Plasma',
+      subtitle: 'Fogo inimigo intenso e tiros teleguiados!',
+      type: 'swarm',
+      rows: 5, cols: 10,
+      baseInterval: 0.54,
+      dropY: 20,
+      fireRate: 1.9,
+      bulletSpeed: 270,
+      aimedChance: 0.30,
+      hpMap: [2, 2, 1, 1, 1],
+      rowTypes: ['squid', 'squid', 'crab', 'crab', 'octopus']
+    },
+    {
+      num: 5,
+      name: 'CHEFE: Cruzador Sombrio',
+      subtitle: 'Destrua a Nave-Mãe de reconhecimento!',
+      type: 'boss',
+      bossId: 1,
+      bossName: 'CRUZADOR SOMBRIO',
+      bossHp: 45,
+      bossSpeed: 130,
+      fireRate: 1.2,
+      bulletSpeed: 280
+    },
+    {
+      num: 6,
+      name: 'Enxame Veloz',
+      subtitle: 'Formação fechada em alta velocidade!',
+      type: 'swarm',
+      rows: 5, cols: 11,
+      baseInterval: 0.46,
+      dropY: 20,
+      fireRate: 2.1,
+      bulletSpeed: 285,
+      aimedChance: 0.30,
+      hpMap: [2, 2, 1, 1, 1],
+      rowTypes: ['squid', 'squid', 'crab', 'octopus', 'octopus']
+    },
+    {
+      num: 7,
+      name: 'Artilharia Pesada',
+      subtitle: 'Comandantes blindados (3 HP) na retaguarda!',
+      type: 'swarm',
+      rows: 5, cols: 11,
+      baseInterval: 0.44,
+      dropY: 20,
+      fireRate: 2.4,
+      bulletSpeed: 300,
+      aimedChance: 0.38,
+      hpMap: [3, 2, 2, 1, 1],
+      rowTypes: ['squid', 'squid', 'crab', 'crab', 'octopus']
+    },
+    {
+      num: 8,
+      name: 'Tempestade Neon',
+      subtitle: '6 fileiras descendo sem piedade!',
+      type: 'swarm',
+      rows: 6, cols: 10,
+      baseInterval: 0.42,
+      dropY: 19,
+      fireRate: 2.6,
+      bulletSpeed: 315,
+      aimedChance: 0.45,
+      hpMap: [3, 2, 2, 2, 1, 1],
+      rowTypes: ['squid', 'squid', 'crab', 'crab', 'octopus', 'octopus']
+    },
+    {
+      num: 9,
+      name: 'A Guarda Imperial',
+      subtitle: 'Última linha de defesa antes do Imperador!',
+      type: 'swarm',
+      rows: 5, cols: 11,
+      baseInterval: 0.38,
+      dropY: 22,
+      fireRate: 3.1,
+      bulletSpeed: 340,
+      aimedChance: 0.55,
+      hpMap: [3, 3, 2, 2, 2],
+      rowTypes: ['squid', 'squid', 'squid', 'crab', 'crab']
+    },
+    {
+      num: 10,
+      name: 'CHEFE FINAL: Imperador Xenos',
+      subtitle: 'A batalha decisiva pela galáxia!',
+      type: 'boss',
+      bossId: 2,
+      bossName: 'IMPERADOR XENOS',
+      bossHp: 90,
+      bossSpeed: 165,
+      fireRate: 0.9,
+      bulletSpeed: 330
+    }
+  ];
+
+  // =========================================================================
+  // ESTADO DO JOGO
+  // =========================================================================
+  const keys = {};
+  let gameState = 'START'; // START, LEVEL_INTRO, PLAYING, PAUSED, GAMEOVER, VICTORY
+  let score = 0;
+  let highScore = parseInt(localStorage.getItem('spaceInvaders10_hi') || '0', 10);
+  let lives = 3;
+  let currentLevelIdx = 0;
+  let introTimer = 0;
+
+  // Estrelas do fundo
+  const stars = Array.from({ length: 85 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    size: Math.random() < 0.75 ? 1.5 : 2.5,
+    speed: 12 + Math.random() * 35,
+    alpha: 0.3 + Math.random() * 0.7
+  }));
+
+  // Jogador
+  const player = {
+    x: W / 2 - 22,
+    y: H - 46,
+    w: 44,
+    h: 32,
+    speed: 340,
+    cooldown: 0,
+    invulnTimer: 0,
+    shieldTimer: 0,
+    rapidTimer: 0,
+    tripleTimer: 0
+  };
+
+  let playerBullets = [];
+  let enemyBullets = [];
+  let aliens = [];
+  let totalAliensInWave = 0;
+  let alienDir = 1;
+  let alienMoveTimer = 0;
+  let alienAnimFrame = 0;
+  let alienStepCount = 0;
+  let enemyFireTimer = 0;
+
+  let bunkers = [];
+  let ufo = null;
+  let ufoSpawnTimer = 12;
+  let boss = null;
+  let powerUps = [];
+  let particles = [];
+  let floatingTexts = [];
+  let screenShake = 0;
+
+  // =========================================================================
+  // ESCUDOS / BUNKERS DESTRUTÍVEIS
+  // =========================================================================
+  function createBunkers() {
+    bunkers = [];
+    const template = [
+      '00111111111100',
+      '01111111111110',
+      '11111111111111',
+      '11111111111111',
+      '11111111111111',
+      '11111111111111',
+      '11110000001111',
+      '11100000000111',
+      '11000000000011'
+    ];
+    const blockSize = 4;
+    const bunkerW = template[0].length * blockSize; // 56px
+    const count = 4;
+    const spacing = (W - count * bunkerW) / (count + 1);
+
+    for (let i = 0; i < count; i++) {
+      const bx = spacing + i * (bunkerW + spacing);
+      const by = H - 115;
+      for (let r = 0; r < template.length; r++) {
+        for (let c = 0; c < template[r].length; c++) {
+          if (template[r][c] === '1') {
+            bunkers.push({
+              x: bx + c * blockSize,
+              y: by + r * blockSize,
+              w: blockSize,
+              h: blockSize,
+              alive: true
+            });
+          }
+        }
+      }
+    }
+  }
+
+  function damageBunkersRadius(cx, cy, radius) {
+    for (const b of bunkers) {
+      if (!b.alive) continue;
+      const dx = (b.x + b.w / 2) - cx;
+      const dy = (b.y + b.h / 2) - cy;
+      if (dx * dx + dy * dy <= radius * radius) {
+        b.alive = false;
+      }
+    }
+  }
+
+  // =========================================================================
+  // INICIALIZAÇÃO DE FASES
+  // =========================================================================
+  function startNewGame() {
+    sfx.init();
+    score = 0;
+    lives = 3;
+    currentLevelIdx = 0;
+    player.x = W / 2 - player.w / 2;
+    player.invulnTimer = 0;
+    player.shieldTimer = 0;
+    player.rapidTimer = 0;
+    player.tripleTimer = 0;
+    createBunkers();
+    loadLevel(0);
+  }
+
+  function loadLevel(idx) {
+    currentLevelIdx = idx;
+    const lvl = LEVELS[idx];
+    playerBullets = [];
+    enemyBullets = [];
+    powerUps = [];
+    aliens = [];
+    boss = null;
+    ufo = null;
+    ufoSpawnTimer = 10 + Math.random() * 6;
+    alienDir = 1;
+    alienMoveTimer = 0;
+    alienAnimFrame = 0;
+    enemyFireTimer = 1.0;
+
+    // Restaura ou mantém os bunkers em fases de chefe e a cada 2 fases
+    if (idx === 0 || lvl.type === 'boss' || idx % 2 === 0) {
+      createBunkers();
+    }
+
+    if (lvl.type === 'swarm') {
+      const cellW = 54;
+      const cellH = 40;
+      const startX = (W - (lvl.cols * cellW)) / 2 + 10;
+      const startY = 85;
+
+      for (let r = 0; r < lvl.rows; r++) {
+        const type = lvl.rowTypes[r] || 'octopus';
+        const maxHp = lvl.hpMap[r] || 1;
+        const spriteW = SPRITES[type][0][0].length * 3;
+        const spriteH = SPRITES[type][0].length * 3;
+        const pts = type === 'squid' ? 30 : type === 'crab' ? 20 : 10;
+
+        for (let c = 0; c < lvl.cols; c++) {
+          aliens.push({
+            x: startX + c * cellW + (36 - spriteW) / 2,
+            y: startY + r * cellH,
+            w: spriteW,
+            h: spriteH,
+            type,
+            hp: maxHp,
+            maxHp,
+            points: pts * maxHp,
+            hitFlash: 0,
+            alive: true
+          });
+        }
+      }
+      totalAliensInWave = aliens.length;
+    } else if (lvl.type === 'boss') {
+      const mat = lvl.bossId === 1 ? SPRITES.boss1 : SPRITES.boss2;
+      const pSize = lvl.bossId === 1 ? 5 : 6;
+      boss = {
+        id: lvl.bossId,
+        name: lvl.bossName,
+        x: W / 2 - (mat[0].length * pSize) / 2,
+        y: 85,
+        w: mat[0].length * pSize,
+        h: mat.length * pSize,
+        pixelSize: pSize,
+        sprite: mat,
+        hp: lvl.bossHp,
+        maxHp: lvl.bossHp,
+        dir: 1,
+        baseSpeed: lvl.bossSpeed,
+        fireTimer: 1.0,
+        specialTimer: 4.5,
+        minionTimer: 7.0,
+        hitFlash: 0,
+        phase2: false
+      };
+    }
+
+    gameState = 'LEVEL_INTRO';
+    introTimer = 2.4;
+  }
+
+  // =========================================================================
+  // EFEITOS VISUAIS E POWER-UPS
+  // =========================================================================
+  function spawnExplosion(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 170;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.35 + Math.random() * 0.35,
+        maxLife: 0.7,
+        size: 2 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = '#fff') {
+    floatingTexts.push({ x, y, text, color, life: 1.0 });
+  }
+
+  function maybeSpawnPowerUp(x, y, guaranteed = false) {
+    if (!guaranteed && Math.random() > 0.085) return;
+    const types = ['TRIPLE', 'RAPID', 'SHIELD', 'LIFE'];
+    const weights = [0.35, 0.35, 0.22, 0.08];
+    let r = Math.random();
+    let chosen = 'TRIPLE';
+    for (let i = 0; i < types.length; i++) {
+      if (r < weights[i]) {
+        chosen = types[i];
+        break;
+      }
+      r -= weights[i];
+    }
+    if (chosen === 'LIFE' && lives >= 5) chosen = 'SHIELD';
+
+    powerUps.push({
+      x: x - 11,
+      y,
+      w: 22,
+      h: 22,
+      type: chosen,
+      vy: 115
+    });
+  }
+
+  function applyPowerUp(p) {
+    sfx.powerUp();
+    if (p.type === 'TRIPLE') {
+      player.tripleTimer = 10;
+      addFloatingText(p.x, p.y, 'TIRO TRIPLO!', '#00f0ff');
+    } else if (p.type === 'RAPID') {
+      player.rapidTimer = 10;
+      addFloatingText(p.x, p.y, 'TIRO RÁPIDO!', '#ffe600');
+    } else if (p.type === 'SHIELD') {
+      player.shieldTimer = 8;
+      createBunkers(); // Também restaura os bunkers!
+      addFloatingText(p.x, p.y, 'ESCUDO + REPARO!', '#00ff88');
+    } else if (p.type === 'LIFE') {
+      lives = Math.min(5, lives + 1);
+      addFloatingText(p.x, p.y, '+1 VIDA!', '#ff4d88');
+    }
+    score += 50;
+  }
+
+  // =========================================================================
+  // COLISÃO AABB
+  // =========================================================================
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  // =========================================================================
+  // ATUALIZAÇÃO (UPDATE)
+  // =========================================================================
+  function update(dt) {
+    // Fundo estrelado sempre anima
+    for (const s of stars) {
+      s.y += s.speed * dt * (gameState === 'PLAYING' ? 1.4 : 0.6);
+      if (s.y > H) {
+        s.y = -4;
+        s.x = Math.random() * W;
+      }
+    }
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+
+    // Atualiza partículas e textos flutuantes
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 35 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (gameState === 'LEVEL_INTRO') {
+      introTimer -= dt;
+      if (introTimer <= 0) {
+        gameState = 'PLAYING';
+      }
+      return;
+    }
+
+    if (gameState !== 'PLAYING') return;
+
+    const lvl = LEVELS[currentLevelIdx];
+
+    // --- JOGADOR ---
+    let move = 0;
+    if (keys['ArrowLeft'] || keys['KeyA'] || keys['TouchLeft']) move -= 1;
+    if (keys['ArrowRight'] || keys['KeyD'] || keys['TouchRight']) move += 1;
+
+    player.x += move * player.speed * dt;
+    player.x = Math.max(16, Math.min(W - player.w - 16, player.x));
+
+    if (player.cooldown > 0) player.cooldown -= dt;
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.shieldTimer > 0) player.shieldTimer -= dt;
+    if (player.rapidTimer > 0) player.rapidTimer -= dt;
+    if (player.tripleTimer > 0) player.tripleTimer -= dt;
+
+    const wantFire = keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || keys['TouchFire'];
+    if (wantFire && player.cooldown <= 0) {
+      const fireDelay = player.rapidTimer > 0 ? 0.14 : 0.30;
+      player.cooldown = fireDelay;
+      sfx.shoot();
+
+      const cx = player.x + player.w / 2 - 2;
+      if (player.tripleTimer > 0) {
+        playerBullets.push({ x: cx, y: player.y - 8, w: 4, h: 12, vx: 0, vy: -540 });
+        playerBullets.push({ x: cx - 8, y: player.y - 4, w: 4, h: 12, vx: -95, vy: -520 });
+        playerBullets.push({ x: cx + 8, y: player.y - 4, w: 4, h: 12, vx: 95, vy: -520 });
+      } else {
+        playerBullets.push({ x: cx, y: player.y - 8, w: 4, h: 12, vx: 0, vy: -540 });
+      }
+    }
+
+    // --- TIROS DO JOGADOR ---
+    for (let i = playerBullets.length - 1; i >= 0; i--) {
+      const b = playerBullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      if (b.y < -20 || b.x < -20 || b.x > W + 20) {
+        playerBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com bunkers
+      let hitBunker = false;
+      for (const bk of bunkers) {
+        if (bk.alive && rectsOverlap(b, bk)) {
+          damageBunkersRadius(b.x + b.w / 2, b.y, 7);
+          hitBunker = true;
+          break;
+        }
+      }
+      if (hitBunker) {
+        playerBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com UFO
+      if (ufo && rectsOverlap(b, ufo)) {
+        const pts = ufo.points;
+        score += pts;
+        sfx.alienDie();
+        spawnExplosion(ufo.x + ufo.w / 2, ufo.y + ufo.h / 2, '#ff3366', 20);
+        addFloatingText(ufo.x + ufo.w / 2, ufo.y, `+${pts}`, '#ff6699');
+        maybeSpawnPowerUp(ufo.x + ufo.w / 2, ufo.y + ufo.h / 2, true);
+        ufo = null;
+        playerBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com Aliens
+      let hitAlien = false;
+      for (const al of aliens) {
+        if (!al.alive) continue;
+        if (rectsOverlap(b, al)) {
+          al.hp--;
+          al.hitFlash = 0.1;
+          hitAlien = true;
+          if (al.hp <= 0) {
+            al.alive = false;
+            score += al.points;
+            sfx.alienDie();
+            const color = al.type === 'squid' ? '#ff4dff' : al.type === 'crab' ? '#00f0ff' : '#33ff77';
+            spawnExplosion(al.x + al.w / 2, al.y + al.h / 2, color, 14);
+            maybeSpawnPowerUp(al.x + al.w / 2, al.y + al.h / 2, false);
+          } else {
+            sfx.bossHit();
+            spawnExplosion(b.x, b.y, '#ffffff', 4);
+          }
+          break;
+        }
+      }
+      if (hitAlien) {
+        playerBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com Chefe
+      if (boss && rectsOverlap(b, boss)) {
+        boss.hp--;
+        boss.hitFlash = 0.08;
+        sfx.bossHit();
+        spawnExplosion(b.x, b.y, '#ffaa00', 5);
+        playerBullets.splice(i, 1);
+
+        if (!boss.phase2 && boss.hp <= boss.maxHp * 0.5) {
+          boss.phase2 = true;
+          addFloatingText(boss.x + boss.w / 2, boss.y + boss.h, 'MODO FÚRIA!', '#ff3333');
+          screenShake = 8;
+        }
+
+        if (boss.hp <= 0) {
+          const bonus = boss.id === 1 ? 1000 : 3000;
+          score += bonus;
+          sfx.bossExplode();
+          screenShake = 14;
+          spawnExplosion(boss.x + boss.w / 2, boss.y + boss.h / 2, '#ff4400', 60);
+          spawnExplosion(boss.x + boss.w / 3, boss.y + boss.h / 2, '#ffff00', 40);
+          addFloatingText(boss.x + boss.w / 2, boss.y, `+${bonus}`, '#ffe600');
+          boss = null;
+          aliens = []; // Limpa eventuais minions do chefe
+          advanceLevel();
+          return;
+        }
+      }
+    }
+
+    // --- UFO BÔNUS ---
+    ufoSpawnTimer -= dt;
+    if (!ufo && ufoSpawnTimer <= 0 && lvl.type === 'swarm') {
+      const fromLeft = Math.random() < 0.5;
+      ufo = {
+        x: fromLeft ? -55 : W + 5,
+        y: 44,
+        w: 48,
+        h: 21,
+        vx: fromLeft ? 135 : -135,
+        points: [100, 150, 200, 300][Math.floor(Math.random() * 4)],
+        soundTimer: 0
+      };
+      ufoSpawnTimer = 16 + Math.random() * 10;
+    }
+
+    if (ufo) {
+      ufo.x += ufo.vx * dt;
+      ufo.soundTimer -= dt;
+      if (ufo.soundTimer <= 0) {
+        sfx.ufo();
+        ufo.soundTimer = 0.28;
+      }
+      if (ufo.x < -70 || ufo.x > W + 70) {
+        ufo = null;
+      }
+    }
+
+    // --- MOVIMENTO DOS ALIENS (ENXAME) ---
+    const aliveAliens = aliens.filter(a => a.alive);
+    for (const a of aliveAliens) {
+      if (a.hitFlash > 0) a.hitFlash -= dt;
+    }
+
+    if (lvl.type === 'swarm') {
+      if (aliveAliens.length === 0) {
+        advanceLevel();
+        return;
+      }
+
+      // Aceleração clássica conforme os inimigos diminuem
+      const ratio = aliveAliens.length / Math.max(1, totalAliensInWave);
+      const stepInterval = Math.max(0.065, lvl.baseInterval * (0.14 + 0.86 * ratio));
+      alienMoveTimer += dt;
+
+      if (alienMoveTimer >= stepInterval) {
+        alienMoveTimer = 0;
+        alienAnimFrame = 1 - alienAnimFrame;
+        sfx.step(alienStepCount++);
+
+        let hitEdge = false;
+        const stepX = 11 * alienDir;
+        for (const a of aliveAliens) {
+          if (a.x + stepX < 18 || a.x + a.w + stepX > W - 18) {
+            hitEdge = true;
+            break;
+          }
+        }
+
+        if (hitEdge) {
+          alienDir *= -1;
+          for (const a of aliveAliens) {
+            a.y += lvl.dropY;
+          }
+        } else {
+          for (const a of aliveAliens) {
+            a.x += stepX;
+          }
+        }
+
+        // Aliens destroem bunkers ao encostar e dão Game Over se alcançarem a nave
+        for (const a of aliveAliens) {
+          for (const bk of bunkers) {
+            if (bk.alive && rectsOverlap(a, bk)) {
+              bk.alive = false;
+            }
+          }
+          if (a.y + a.h >= player.y) {
+            triggerGameOver();
+            return;
+          }
+        }
+      }
+
+      // Tiros do enxame
+      enemyFireTimer -= dt;
+      if (enemyFireTimer <= 0 && aliveAliens.length > 0) {
+        enemyFireTimer = (1 / lvl.fireRate) * (0.65 + Math.random() * 0.7);
+        // Escolhe os aliens mais baixos de cada coluna
+        const bottomByCol = new Map();
+        for (const a of aliveAliens) {
+          const colKey = Math.round(a.x / 40);
+          const prev = bottomByCol.get(colKey);
+          if (!prev || a.y > prev.y) bottomByCol.set(colKey, a);
+        }
+        const shooters = Array.from(bottomByCol.values());
+        const shooter = shooters[Math.floor(Math.random() * shooters.length)];
+
+        const sx = shooter.x + shooter.w / 2;
+        const sy = shooter.y + shooter.h;
+        let vx = 0;
+        let vy = lvl.bulletSpeed;
+
+        if (Math.random() < lvl.aimedChance) {
+          const dx = (player.x + player.w / 2) - sx;
+          const dy = (player.y) - sy;
+          const len = Math.hypot(dx, dy) || 1;
+          vx = (dx / len) * lvl.bulletSpeed;
+          vy = (dy / len) * lvl.bulletSpeed;
+        }
+
+        enemyBullets.push({ x: sx - 2, y: sy, w: 5, h: 12, vx, vy, color: '#ff4d6d' });
+        sfx.enemyShoot();
+      }
+    }
+
+    // --- LÓGICA DO CHEFE (FASES 5 E 10) ---
+    if (boss) {
+      if (boss.hitFlash > 0) boss.hitFlash -= dt;
+      const spd = boss.baseSpeed * (boss.phase2 ? 1.45 : 1.0);
+      boss.x += boss.dir * spd * dt;
+      if (boss.x <= 24) {
+        boss.x = 24;
+        boss.dir = 1;
+      } else if (boss.x + boss.w >= W - 24) {
+        boss.x = W - 24 - boss.w;
+        boss.dir = -1;
+      }
+
+      // Movimento leve vertical
+      boss.y = 85 + Math.sin(performance.now() / 550) * 14;
+
+      // Ataque padrão do chefe
+      boss.fireTimer -= dt;
+      if (boss.fireTimer <= 0) {
+        boss.fireTimer = lvl.fireRate * (boss.phase2 ? 0.7 : 1.0);
+        const cx = boss.x + boss.w / 2;
+        const cy = boss.y + boss.h;
+        sfx.enemyShoot();
+
+        if (boss.id === 1) {
+          // Disparo em leque triplo
+          [-90, 0, 90].forEach(vx => {
+            enemyBullets.push({ x: cx - 3, y: cy, w: 6, h: 14, vx, vy: lvl.bulletSpeed, color: '#ff9900' });
+          });
+        } else {
+          // Imperador: leque de 5 ou rajada teleguiada
+          const angles = boss.phase2 ? [-150, -75, 0, 75, 150] : [-110, 0, 110];
+          angles.forEach(vx => {
+            enemyBullets.push({ x: cx - 3, y: cy, w: 6, h: 14, vx, vy: lvl.bulletSpeed, color: '#ff2255' });
+          });
+        }
+      }
+
+      // Ataque especial (mira no jogador)
+      boss.specialTimer -= dt;
+      if (boss.specialTimer <= 0) {
+        boss.specialTimer = boss.phase2 ? 2.6 : 4.0;
+        const sx = boss.x + boss.w / 2;
+        const sy = boss.y + boss.h;
+        const dx = (player.x + player.w / 2) - sx;
+        const dy = player.y - sy;
+        const len = Math.hypot(dx, dy) || 1;
+        const spdBullet = lvl.bulletSpeed * 1.25;
+        enemyBullets.push({
+          x: sx - 4, y: sy, w: 8, h: 16,
+          vx: (dx / len) * spdBullet,
+          vy: (dy / len) * spdBullet,
+          color: '#00ffcc'
+        });
+      }
+
+      // Chefe invoca pequenos drones batedores periodicamente
+      boss.minionTimer -= dt;
+      if (boss.minionTimer <= 0 && aliveAliens.length < 4) {
+        boss.minionTimer = boss.id === 2 ? 6.0 : 8.5;
+        const sideX = boss.x + boss.w / 2 - 12;
+        aliens.push({
+          x: sideX,
+          y: boss.y + boss.h + 10,
+          w: 24,
+          h: 24,
+          type: 'squid',
+          hp: 1,
+          maxHp: 1,
+          points: 50,
+          hitFlash: 0,
+          alive: true,
+          isMinion: true,
+          vx: (Math.random() < 0.5 ? -1 : 1) * 90
+        });
+      }
+
+      // Atualiza minions do chefe
+      for (const m of aliveAliens) {
+        if (!m.isMinion) continue;
+        m.x += m.vx * dt;
+        m.y += 28 * dt;
+        if (m.x < 16 || m.x + m.w > W - 16) m.vx *= -1;
+        if (Math.random() < 0.55 * dt) {
+          enemyBullets.push({ x: m.x + m.w / 2, y: m.y + m.h, w: 4, h: 10, vx: 0, vy: 260, color: '#ff4d6d' });
+        }
+        if (rectsOverlap(m, player)) {
+          m.alive = false;
+          hitPlayer();
+        } else if (m.y > H) {
+          m.alive = false;
+        }
+      }
+    }
+
+    // --- TIROS INIMIGOS ---
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const b = enemyBullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+
+      if (b.y > H + 20 || b.x < -20 || b.x > W + 20) {
+        enemyBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com bunkers
+      let hitBunker = false;
+      for (const bk of bunkers) {
+        if (bk.alive && rectsOverlap(b, bk)) {
+          damageBunkersRadius(b.x + b.w / 2, b.y + b.h, 8);
+          hitBunker = true;
+          break;
+        }
+      }
+      if (hitBunker) {
+        enemyBullets.splice(i, 1);
+        continue;
+      }
+
+      // Colisão com jogador
+      if (rectsOverlap(b, player)) {
+        enemyBullets.splice(i, 1);
+        hitPlayer();
+      }
+    }
+
+    // --- POWER-UPS ---
+    for (let i = powerUps.length - 1; i >= 0; i--) {
+      const p = powerUps[i];
+      p.y += p.vy * dt;
+      if (rectsOverlap(p, player)) {
+        applyPowerUp(p);
+        powerUps.splice(i, 1);
+        continue;
+      }
+      if (p.y > H + 30) powerUps.splice(i, 1);
+    }
+
+    // Atualiza High Score
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem('spaceInvaders10_hi', String(highScore));
+    }
+  }
+
+  function hitPlayer() {
+    if (player.shieldTimer > 0) {
+      player.shieldTimer = 0;
+      sfx.bossHit();
+      spawnExplosion(player.x + player.w / 2, player.y + player.h / 2, '#00ff88', 18);
+      addFloatingText(player.x + player.w / 2, player.y, 'ESCUDO QUEBRADO!', '#00ff88');
+      player.invulnTimer = 1.0;
+      return;
+    }
+    if (player.invulnTimer > 0) return;
+
+    lives--;
+    sfx.playerHit();
+    screenShake = 10;
+    spawnExplosion(player.x + player.w / 2, player.y + player.h / 2, '#00f0ff', 28);
+    player.invulnTimer = 2.0;
+
+    if (lives <= 0) {
+      triggerGameOver();
+    }
+  }
+
+  function triggerGameOver() {
+    lives = 0;
+    gameState = 'GAMEOVER';
+  }
+
+  function advanceLevel() {
+    sfx.levelClear();
+    score += 200 * (currentLevelIdx + 1);
+    if (currentLevelIdx + 1 >= LEVELS.length) {
+      if (score > highScore) {
+        highScore = score;
+        localStorage.setItem('spaceInvaders10_hi', String(highScore));
+      }
+      gameState = 'VICTORY';
+    } else {
+      loadLevel(currentLevelIdx + 1);
+    }
+  }
+
+  // =========================================================================
+  // RENDERIZAÇÃO (DRAW)
+  // =========================================================================
+  function draw() {
+    ctx.save();
+    if (screenShake > 0) {
+      const sx = (Math.random() - 0.5) * screenShake;
+      const sy = (Math.random() - 0.5) * screenShake;
+      ctx.translate(sx, sy);
+    }
+
+    // Fundo espacial
+    ctx.fillStyle = '#03050c';
+    ctx.fillRect(0, 0, W, H);
+
+    // Estrelas
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(210, 230, 255, ${s.alpha})`;
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    }
+
+    if (gameState === 'START') {
+      drawStartScreen();
+      ctx.restore();
+      return;
+    }
+
+    // Linha de solo
+    ctx.fillStyle = '#00ff88';
+    ctx.fillRect(16, H - 12, W - 32, 2);
+
+    // Bunkers
+    ctx.fillStyle = '#00ff66';
+    for (const bk of bunkers) {
+      if (bk.alive) ctx.fillRect(bk.x, bk.y, bk.w, bk.h);
+    }
+
+    // Jogador
+    if (gameState !== 'GAMEOVER') {
+      const blink = player.invulnTimer > 0 && Math.floor(player.invulnTimer * 12) % 2 === 0;
+      if (!blink) {
+        const shipColor = player.rapidTimer > 0 ? '#ffe600' : player.tripleTimer > 0 ? '#00f0ff' : '#39ff14';
+        drawSprite(SPRITES.player, player.x, player.y, 4, shipColor);
+      }
+      if (player.shieldTimer > 0) {
+        ctx.strokeStyle = 'rgba(0, 255, 136, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(player.x + player.w / 2, player.y + player.h / 2, 30, Math.PI, 0);
+        ctx.stroke();
+      }
+    }
+
+    // UFO
+    if (ufo) {
+      drawSprite(SPRITES.ufo, ufo.x, ufo.y, 3, '#ff3366');
+    }
+
+    // Aliens
+    for (const a of aliens) {
+      if (!a.alive) continue;
+      let color = '#33ff77';
+      if (a.hitFlash > 0) {
+        color = '#ffffff';
+      } else if (a.hp >= 3) {
+        color = '#ff3355';
+      } else if (a.hp === 2) {
+        color = '#ffaa00';
+      } else if (a.type === 'squid') {
+        color = '#e056fd';
+      } else if (a.type === 'crab') {
+        color = '#00e5ff';
+      }
+      const mat = SPRITES[a.type][alienAnimFrame];
+      drawSprite(mat, a.x, a.y, 3, color);
+    }
+
+    // Chefe
+    if (boss) {
+      const bossColor = boss.hitFlash > 0 ? '#ffffff' : boss.phase2 ? '#ff2244' : boss.id === 1 ? '#ff8800' : '#c026d3';
+      drawSprite(boss.sprite, boss.x, boss.y, boss.pixelSize, bossColor);
+
+      // Barra de vida do Chefe
+      const barW = 360;
+      const barH = 12;
+      const bx = W / 2 - barW / 2;
+      const by = 44;
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(bx - 2, by - 2, barW + 4, barH + 4);
+      ctx.strokeStyle = '#ff4466';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx - 2, by - 2, barW + 4, barH + 4);
+      ctx.fillStyle = boss.phase2 ? '#ff1133' : '#ff9900';
+      ctx.fillRect(bx, by, barW * (boss.hp / boss.maxHp), barH);
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${boss.name} (${boss.hp}/${boss.maxHp})`, W / 2, by + 10);
+    }
+
+    // Tiros do Jogador
+    ctx.fillStyle = '#00f0ff';
+    for (const b of playerBullets) {
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+
+    // Tiros Inimigos
+    for (const b of enemyBullets) {
+      ctx.fillStyle = b.color || '#ff4d6d';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+
+    // Power-ups
+    for (const p of powerUps) {
+      const bg = p.type === 'TRIPLE' ? '#00aaff' : p.type === 'RAPID' ? '#d4b200' : p.type === 'SHIELD' ? '#00cc66' : '#ff3377';
+      const label = p.type === 'TRIPLE' ? 'T' : p.type === 'RAPID' ? 'R' : p.type === 'SHIELD' ? 'S' : '+';
+      ctx.fillStyle = bg;
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 14px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, p.x + p.w / 2, p.y + 16);
+    }
+
+    // Partículas
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Textos flutuantes
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+      ctx.fillStyle = ft.color;
+      ctx.font = 'bold 14px Courier New';
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // HUD Superior
+    drawHUD();
+
+    // Overlays de estado
+    if (gameState === 'LEVEL_INTRO') drawLevelIntro();
+    if (gameState === 'PAUSED') drawPauseOverlay();
+    if (gameState === 'GAMEOVER') drawEndScreen(false);
+    if (gameState === 'VICTORY') drawEndScreen(true);
+
+    ctx.restore();
+  }
+
+  function drawHUD() {
+    ctx.fillStyle = 'rgba(6, 12, 26, 0.8)';
+    ctx.fillRect(0, 0, W, 34);
+    ctx.fillStyle = '#1b355c';
+    ctx.fillRect(0, 33, W, 1);
+
+    ctx.font = 'bold 15px Courier New';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#00f0ff';
+    ctx.fillText(`PONTOS: ${String(score).padStart(6, '0')}`, 16, 22);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe600';
+    ctx.fillText(`FASE ${currentLevelIdx + 1}/10`, W / 2 - 70, 22);
+
+    ctx.fillStyle = '#9be7ff';
+    ctx.fillText(`RECORDE: ${String(highScore).padStart(6, '0')}`, W / 2 + 95, 22);
+
+    // Vidas (mini naves)
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#ff6b8b';
+    ctx.fillText('VIDAS:', W - 120, 22);
+    for (let i = 0; i < lives; i++) {
+      drawSprite(SPRITES.player, W - 112 + i * 21, 10, 1.5, '#39ff14');
+    }
+
+    // Indicadores de Power-up ativos
+    let badgeX = 16;
+    const badgeY = H - 28;
+    ctx.font = 'bold 12px Courier New';
+    ctx.textAlign = 'left';
+    if (player.tripleTimer > 0) {
+      ctx.fillStyle = '#00f0ff';
+      ctx.fillText(`[TRIPLO: ${Math.ceil(player.tripleTimer)}s]`, badgeX, badgeY);
+      badgeX += 110;
+    }
+    if (player.rapidTimer > 0) {
+      ctx.fillStyle = '#ffe600';
+      ctx.fillText(`[RÁPIDO: ${Math.ceil(player.rapidTimer)}s]`, badgeX, badgeY);
+      badgeX += 110;
+    }
+    if (player.shieldTimer > 0) {
+      ctx.fillStyle = '#00ff88';
+      ctx.fillText(`[ESCUDO: ${Math.ceil(player.shieldTimer)}s]`, badgeX, badgeY);
+    }
+  }
+
+  function drawStartScreen() {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 46px Courier New';
+    ctx.fillText('SPACE INVADERS', W / 2, 120);
+
+    ctx.fillStyle = '#ffe600';
+    ctx.font = 'bold 18px Courier New';
+    ctx.fillText('MISSÃO GALÁCTICA — 10 FASES', W / 2, 155);
+
+    // Tabela de inimigos
+    const items = [
+      { sprite: SPRITES.squid[0], color: '#e056fd', text: '= 30 PTS (Ágil)', y: 220 },
+      { sprite: SPRITES.crab[0], color: '#00e5ff', text: '= 20 PTS (Padrão)', y: 262 },
+      { sprite: SPRITES.octopus[0], color: '#33ff77', text: '= 10 PTS (Tropa)', y: 304 },
+      { sprite: SPRITES.ufo, color: '#ff3366', text: '= ??? PTS + POWER-UP', y: 348 }
+    ];
+
+    ctx.font = 'bold 16px Courier New';
+    ctx.textAlign = 'left';
+    for (const it of items) {
+      drawSprite(it.sprite, W / 2 - 140, it.y - 16, 2.5, it.color);
+      ctx.fillStyle = '#e6f1ff';
+      ctx.fillText(it.text, W / 2 - 70, it.y);
+    }
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#9be7ff';
+    ctx.font = '14px Courier New';
+    ctx.fillText('Fases 5 e 10 possuem CHEFES ÉPICOS!', W / 2, 405);
+    ctx.fillText(`RECORDE ATUAL: ${highScore}`, W / 2, 432);
+
+    if (Math.floor(performance.now() / 450) % 2 === 0) {
+      ctx.fillStyle = '#39ff14';
+      ctx.font = 'bold 22px Courier New';
+      ctx.fillText('PRESSIONE [ESPAÇO] OU TOQUE PARA INICIAR', W / 2, 500);
+    }
+  }
+
+  function drawLevelIntro() {
+    const lvl = LEVELS[currentLevelIdx];
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fillRect(0, H / 2 - 80, W, 160);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = lvl.type === 'boss' ? '#ff3355' : '#00f0ff';
+    ctx.font = 'bold 34px Courier New';
+    ctx.fillText(`FASE ${lvl.num}: ${lvl.name.toUpperCase()}`, W / 2, H / 2 - 12);
+
+    ctx.fillStyle = '#ffe600';
+    ctx.font = '16px Courier New';
+    ctx.fillText(lvl.subtitle, W / 2, H / 2 + 28);
+  }
+
+  function drawPauseOverlay() {
+    ctx.fillStyle = 'rgba(3, 6, 16, 0.78)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 40px Courier New';
+    ctx.fillText('JOGO PAUSADO', W / 2, H / 2 - 10);
+    ctx.fillStyle = '#fff';
+    ctx.font = '16px Courier New';
+    ctx.fillText('Pressione P ou ESC para continuar', W / 2, H / 2 + 30);
+  }
+
+  function drawEndScreen(victory) {
+    ctx.fillStyle = 'rgba(3, 5, 14, 0.85)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = 'center';
+    if (victory) {
+      ctx.fillStyle = '#39ff14';
+      ctx.font = 'bold 42px Courier New';
+      ctx.fillText('VITÓRIA GALÁCTICA!', W / 2, H / 2 - 70);
+      ctx.fillStyle = '#ffe600';
+      ctx.font = '18px Courier New';
+      ctx.fillText('Você derrotou o Imperador Xenos e completou as 10 fases!', W / 2, H / 2 - 28);
+    } else {
+      ctx.fillStyle = '#ff3355';
+      ctx.font = 'bold 46px Courier New';
+      ctx.fillText('GAME OVER', W / 2, H / 2 - 70);
+      ctx.fillStyle = '#ccc';
+      ctx.font = '18px Courier New';
+      ctx.fillText(`Você chegou até a Fase ${currentLevelIdx + 1} de 10`, W / 2, H / 2 - 28);
+    }
+
+    ctx.fillStyle = '#00f0ff';
+    ctx.font = 'bold 24px Courier New';
+    ctx.fillText(`PONTUAÇÃO FINAL: ${score}`, W / 2, H / 2 + 24);
+
+    ctx.fillStyle = '#9be7ff';
+    ctx.font = '16px Courier New';
+    ctx.fillText(`RECORDE: ${highScore}`, W / 2, H / 2 + 56);
+
+    if (Math.floor(performance.now() / 450) % 2 === 0) {
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 18px Courier New';
+      ctx.fillText('PRESSIONE [ESPAÇO] OU TOQUE PARA JOGAR NOVAMENTE', W / 2, H / 2 + 120);
+    }
+  }
+
+  // =========================================================================
+  // CONTROLES DE TECLADO, MOUSE E TOUCH
+  // =========================================================================
+  function togglePause() {
+    if (gameState === 'PLAYING') gameState = 'PAUSED';
+    else if (gameState === 'PAUSED') gameState = 'PLAYING';
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) {
+      e.preventDefault();
+    }
+    keys[e.code] = true;
+    sfx.init();
+
+    if (e.code === 'Space' && (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY')) {
+      startNewGame();
+    } else if (e.code === 'KeyP' || e.code === 'Escape') {
+      togglePause();
+    } else if (e.code === 'KeyM') {
+      const m = sfx.toggleMute();
+      document.getElementById('btnMute').textContent = `Som: ${m ? 'OFF' : 'ON'} (M)`;
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  canvas.addEventListener('pointerdown', () => {
+    sfx.init();
+    if (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY') {
+      startNewGame();
+    }
+  });
+
+  document.getElementById('btnPause').addEventListener('click', togglePause);
+  document.getElementById('btnMute').addEventListener('click', () => {
+    sfx.init();
+    const m = sfx.toggleMute();
+    document.getElementById('btnMute').textContent = `Som: ${m ? 'OFF' : 'ON'} (M)`;
+  });
+
+  // Botões Touch
+  function bindTouch(id, keyName) {
+    const el = document.getElementById(id);
+    const on = (e) => {
+      e.preventDefault();
+      sfx.init();
+      if (gameState === 'START' || gameState === 'GAMEOVER' || gameState === 'VICTORY') {
+        startNewGame();
+      }
+      keys[keyName] = true;
+    };
+    const off = (e) => {
+      e.preventDefault();
+      keys[keyName] = false;
+    };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('touchcancel', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+
+  bindTouch('touchLeft', 'TouchLeft');
+  bindTouch('touchRight', 'TouchRight');
+  bindTouch('touchFire', 'TouchFire');
+
+  // =========================================================================
+  // GAME LOOP PRINCIPAL (60+ FPS com Delta Time)
+  // =========================================================================
+  let lastTime = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
